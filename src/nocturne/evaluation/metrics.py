@@ -50,45 +50,41 @@ class EvaluationMetricsCalculator:
 
         Returns:
             LikelihoodSummary with exact deviance and NLL values.
-        """
-        # Convert to numpy for precision and independent recomputation
-        if isinstance(predicted_rates_hz, torch.Tensor):
-            pred_rates = predicted_rates_hz.detach().cpu().numpy().astype(np.float64)
-        else:
-            pred_rates = np.asarray(predicted_rates_hz, dtype=np.float64)
 
-        if isinstance(target_counts, torch.Tensor):
-            targets = target_counts.detach().cpu().numpy().astype(np.float64)
-        else:
-            targets = np.asarray(target_counts, dtype=np.float64)
+        Raises:
+            ValueError: Inputs have different shapes or select no observations.
+        """
+        def as_numpy(value: np.ndarray | torch.Tensor, dtype: type) -> np.ndarray:
+            if isinstance(value, torch.Tensor):
+                value = value.detach().cpu().numpy()
+            return np.asarray(value, dtype=dtype)
+
+        pred_rates = as_numpy(predicted_rates_hz, np.float64)
+        targets = as_numpy(target_counts, np.float64)
+        null_rates = as_numpy(null_rates_hz, np.float64) if null_rates_hz is not None else None
+
+        if pred_rates.shape != targets.shape:
+            raise ValueError(f"Predicted rates shape {pred_rates.shape} does not match counts {targets.shape}")
+        if null_rates is not None and null_rates.shape != targets.shape:
+            raise ValueError(f"Expected null rates shape {targets.shape}, got {null_rates.shape}")
 
         if mask is not None:
-            if isinstance(mask, torch.Tensor):
-                mask_np = mask.detach().cpu().numpy().astype(bool)
-            else:
-                mask_np = np.asarray(mask, dtype=bool)
+            mask_np = as_numpy(mask, bool)
+            if mask_np.shape != targets.shape:
+                raise ValueError(f"Expected mask shape {targets.shape}, got {mask_np.shape}")
             pred_rates = pred_rates[mask_np]
             targets = targets[mask_np]
-            if null_rates_hz is not None:
-                if isinstance(null_rates_hz, torch.Tensor):
-                    null_np = null_rates_hz.detach().cpu().numpy().astype(np.float64)
-                else:
-                    null_np = np.asarray(null_rates_hz, dtype=np.float64)
-                null_rates = null_np[mask_np]
-            else:
-                null_rates = None
+            if null_rates is not None:
+                null_rates = null_rates[mask_np]
         else:
             pred_rates = pred_rates.ravel()
             targets = targets.ravel()
-            if null_rates_hz is not None:
-                if isinstance(null_rates_hz, torch.Tensor):
-                    null_rates = null_rates_hz.detach().cpu().numpy().astype(np.float64).ravel()
-                else:
-                    null_rates = np.asarray(null_rates_hz, dtype=np.float64).ravel()
-            else:
-                null_rates = None
+            if null_rates is not None:
+                null_rates = null_rates.ravel()
 
-        N_obs = len(targets)
+        N_obs = targets.size
+        if N_obs == 0:
+            raise ValueError("No valid observations for evaluation")
         total_spikes = int(np.sum(targets))
 
         # Expected counts mu = lambda * Delta_t
@@ -103,7 +99,7 @@ class EvaluationMetricsCalculator:
         # Poisson NLL per bin
         log_fact = np.array([get_log_factorial(int(k)) for k in targets])
         nll_total = np.sum(mu - targets * np.log(mu) + log_fact)
-        mean_nll = float(nll_total / max(1, N_obs))
+        mean_nll = float(nll_total / N_obs)
 
         # Deviance pseudo-R2
         pseudo_r2: Optional[float] = None
