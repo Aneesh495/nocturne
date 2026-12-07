@@ -28,8 +28,10 @@ class EvaluationMetricsCalculator:
     """Computes point-process evaluation metrics independently from training loss code."""
 
     def __init__(self, bin_width_s: float = 0.02, eps: float = 1e-9):
-        if bin_width_s <= 0.0:
-            raise ValueError(f"bin_width_s must be > 0, got {bin_width_s}")
+        if not math.isfinite(bin_width_s) or bin_width_s <= 0.0:
+            raise ValueError(f"bin_width_s must be finite and > 0, got {bin_width_s}")
+        if not math.isfinite(eps) or eps <= 0.0:
+            raise ValueError(f"eps must be finite and > 0, got {eps}")
         self.bin_width_s = bin_width_s
         self.eps = eps
 
@@ -85,6 +87,12 @@ class EvaluationMetricsCalculator:
         N_obs = targets.size
         if N_obs == 0:
             raise ValueError("No valid observations for evaluation")
+        if not np.all(np.isfinite(targets) & (targets >= 0) & (targets == np.floor(targets))):
+            raise ValueError("Target counts must be finite, non-negative integers")
+        if not np.all(np.isfinite(pred_rates) & (pred_rates >= 0)):
+            raise ValueError("Predicted rates must be finite and non-negative")
+        if null_rates is not None and not np.all(np.isfinite(null_rates) & (null_rates >= 0)):
+            raise ValueError("Null rates must be finite and non-negative")
         total_spikes = int(np.sum(targets))
 
         # Expected counts mu = lambda * Delta_t
