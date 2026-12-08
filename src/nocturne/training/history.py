@@ -82,5 +82,7 @@ class TrainingHistory:
         hist.val_loss = data["val_loss"]
         hist.learning_rates = data["learning_rates"]
         hist.grad_norms = data["grad_norms"]
-        hist.extra_metrics = data.get("extra_metrics", [])
+        # Older histories did not serialize per-epoch diagnostics. Preserve
+        # alignment when training resumes and appends the next epoch.
+        hist.extra_metrics = data.get("extra_metrics", [{} for _ in hist.epochs])
         return hist
