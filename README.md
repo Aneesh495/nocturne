@@ -64,6 +64,9 @@ Nocturne requires Python 3.12 and PyTorch. Using `uv` or standard pip:
 # Set up virtual environment and install dependencies
 make bootstrap
 
+# Optional: add the tools for Neural Latents Benchmark datasets
+# uv pip install --python .venv/bin/python --no-deps 'nlb-tools>=0.0.4'
+
 # Verify toolchains and device capabilities
 make doctor
 
