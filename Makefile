@@ -7,10 +7,8 @@ UV ?= uv
 
 bootstrap:
 	@echo "==> Bootstrapping virtual environment and dependencies..."
-	$(UV) venv --python 3.12 .venv || true
-	$(UV) pip install --python $(PYTHON) torch numpy scipy pandas h5py pynwb pydantic pyyaml matplotlib scikit-learn pytest pytest-cov
-	$(UV) pip install --python $(PYTHON) --no-deps nlb-tools || true
-	$(PYTHON) -m pip install -e . --no-deps || true
+	$(UV) venv --python 3.12 .venv
+	$(UV) pip install --python "$(PYTHON)" -e '.[dev]'
 	@echo "==> Bootstrap complete."
 
 doctor:
@@ -21,7 +19,7 @@ doctor:
 
 build:
 	@echo "==> Building Nocturne package..."
-	$(PYTHON) -m pip install -e . --no-deps
+	$(UV) pip install --python "$(PYTHON)" -e . --no-deps
 
 test:
 	@echo "==> Running mathematical and unit tests..."
