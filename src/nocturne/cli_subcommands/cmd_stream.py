@@ -25,6 +25,20 @@ def run_stream_command(
     verbose: bool = True,
 ) -> int:
     """Execute online causal streaming latency and throughput benchmark."""
+    # Non-positive sizes used to raise a traceback, or to run a benchmark on
+    # empty chunks and report DEADLINE EXCEEDED.
+    checks = [
+        ("--neurons", num_neurons),
+        ("--chunk-size", chunk_size_bins),
+        ("--chunks", num_chunks),
+        ("--window-bins", window_bins),
+        ("--bin-width-ms", bin_width_ms),
+    ]
+    for flag, value in checks:
+        if value < 1:
+            if verbose:
+                print(f"Error: {flag} must be at least 1, got {value}")
+            return 1
     if verbose:
         print("=== Nocturne Online Causal Streaming Simulation ===")
         print(f"Neurons: {num_neurons} | Chunk size: {chunk_size_bins} bin(s) | Window: {window_bins} bins | Bin width: {bin_width_ms}ms")
