@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 from typing import Dict, List, Optional
+import math
+
 import numpy as np
 
 from nocturne.synthetic.generator import SyntheticDatasetGenerator
@@ -19,6 +21,21 @@ def run_synthetic_command(
     verbose: bool = True,
 ) -> int:
     """Generate controlled synthetic neural population circuits."""
+    checks = [
+        (num_trials >= 1, f"--trials must be at least 1, got {num_trials}"),
+        (num_neurons >= 1, f"--neurons must be at least 1, got {num_neurons}"),
+        (bin_width_ms > 0, f"--bin-width-ms must be positive, got {bin_width_ms}"),
+        (
+            math.isfinite(duration_s) and duration_s > 0,
+            f"--duration must be a positive number of seconds, got {duration_s}",
+        ),
+    ]
+    for ok, message in checks:
+        if not ok:
+            if verbose:
+                print(f"Error: {message}")
+            return 1
+
     generator = SyntheticDatasetGenerator(seed=seed)
     bin_width_s = bin_width_ms / 1000.0
 
