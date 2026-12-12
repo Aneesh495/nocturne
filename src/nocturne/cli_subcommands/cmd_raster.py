@@ -20,6 +20,13 @@ def run_raster_command(
     verbose: bool = True,
 ) -> int:
     """Render neural spike raster plot in ASCII and/or SVG format."""
+    # A zero or negative limit used to render an empty raster (or a header
+    # such as "T=-3 bins") and exit 0.
+    for flag, value in (("--max-bins", max_bins), ("--max-neurons", max_neurons)):
+        if value < 1:
+            if verbose:
+                print(f"Error: {flag} must be at least 1, got {value}")
+            return 1
     # Load dataset sample
     train_counts, _, _, _, _ = BenchmarkSuiteRunner.load_dataset(dataset, seed=42)
     # Take first trial: [T, N]
