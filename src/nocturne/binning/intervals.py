@@ -33,30 +33,27 @@ class GapDetector:
         """Identify intervals where recording was interrupted between successive valid epochs.
 
         Args:
-            intervals: Sequence of TimeIntervals, assumed sorted by start time.
+            intervals: Recording intervals in any order. Empty intervals cover no time.
 
         Returns:
             List of detected RecordingGap objects.
         """
-        if len(intervals) <= 1:
+        valid = sorted((i for i in intervals if i.start < i.stop), key=lambda i: i.start)
+        if len(valid) < 2:
             return []
 
-        sorted_intervals = sorted(intervals, key=lambda x: x.start)
         gaps: List[RecordingGap] = []
-
-        for i in range(len(sorted_intervals) - 1):
-            curr_stop = sorted_intervals[i].stop
-            next_start = sorted_intervals[i + 1].start
-
-            if next_start > curr_stop:
-                gap_duration = next_start - curr_stop
-                if gap_duration >= self.min_gap_duration_s:
-                    gaps.append(
-                        RecordingGap(
-                            interval=TimeInterval(start=curr_stop, stop=next_start),
-                            reason=f"inter_interval_gap_{gap_duration:.3f}s",
-                        )
+        covered_until = valid[0].stop
+        for interval in valid[1:]:
+            gap_duration = interval.start - covered_until
+            if gap_duration >= self.min_gap_duration_s:
+                gaps.append(
+                    RecordingGap(
+                        interval=TimeInterval(start=covered_until, stop=interval.start),
+                        reason=f"inter_interval_gap_{gap_duration:.3f}s",
                     )
+                )
+            covered_until = max(covered_until, interval.stop)
 
         return gaps
 
