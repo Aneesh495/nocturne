@@ -71,3 +71,34 @@ def test_interval_cutter_discards_short():
     assert len(windows) == 1
     assert windows[0].start == pytest.approx(10.0)
     assert windows[0].stop == pytest.approx(15.0)
+
+
+def test_gap_detector_keeps_frontier_through_nested_intervals():
+    intervals = [
+        TimeInterval(start=12.0, stop=15.0),
+        TimeInterval(start=2.0, stop=3.0),
+        TimeInterval(start=0.0, stop=10.0),
+        TimeInterval(start=4.0, stop=8.0),
+    ]
+    gaps = GapDetector().detect_gaps_between_intervals(intervals)
+    assert [(gap.interval.start, gap.interval.stop) for gap in gaps] == [(10.0, 12.0)]
+
+
+def test_gap_detector_keeps_frontier_through_chained_overlaps():
+    intervals = [
+        TimeInterval(start=0.0, stop=4.0),
+        TimeInterval(start=3.0, stop=7.0),
+        TimeInterval(start=5.0, stop=6.0),
+        TimeInterval(start=7.0, stop=11.0),
+    ]
+    assert GapDetector().detect_gaps_between_intervals(intervals) == []
+
+
+def test_empty_interval_cannot_split_a_gap():
+    intervals = [
+        TimeInterval(start=0.0, stop=2.0),
+        TimeInterval(start=4.0, stop=4.0),
+        TimeInterval(start=7.0, stop=8.0),
+    ]
+    gaps = GapDetector().detect_gaps_between_intervals(intervals)
+    assert [(gap.interval.start, gap.interval.stop) for gap in gaps] == [(2.0, 7.0)]
