@@ -2,6 +2,7 @@
 SHELL := /bin/bash
 PYTHON ?= .venv/bin/python
 UV ?= uv
+DIST_DIR ?= dist
 
 .PHONY: bootstrap doctor build test test-likelihood test-causality synthetic infer-stream latent-study evaluate-nlb data train evaluate ablate stress bench docs demo acceptance verify release clean
 
@@ -90,8 +91,8 @@ verify:
 	$(PYTHON) -m nocturne.verification.verifier verify --evidence evidence/latest
 
 release:
-	@echo "==> Packaging verified release artifacts..."
-	$(PYTHON) -m nocturne.cli release package
+	@echo "==> Building the Nocturne distribution wheel..."
+	$(UV) build --wheel --out-dir "$(DIST_DIR)"
 
 clean:
 	@rm -rf build dist *.egg-info .pytest_cache .coverage
