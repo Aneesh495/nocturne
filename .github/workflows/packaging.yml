@@ -24,6 +24,14 @@ jobs:
           test ! -x .venv/bin/pip
           make build
           .venv/bin/python -I -c "from importlib.metadata import version; print(version('nocturne-neural'))"
+      - name: Build and install the distribution wheel without runtime dependencies
+        run: |
+          make release DIST_DIR="$RUNNER_TEMP/nocturne-wheels"
+          uv venv --python 3.12 "$RUNNER_TEMP/nocturne-wheel-install"
+          wheel_python="$RUNNER_TEMP/nocturne-wheel-install/bin/python"
+          uv pip install --python "$wheel_python" --no-deps "$RUNNER_TEMP/nocturne-wheels/"*.whl
+          cd "$RUNNER_TEMP"
+          "$wheel_python" -I -c 'from importlib.metadata import distribution; d = distribution("nocturne-neural"); assert any(e.name == "nocturne" and e.value == "nocturne.cli:main" for e in d.entry_points); assert "nocturne/cli.py" in {str(p) for p in d.files}'
       - name: Verify a failed dependency install fails bootstrap
         run: |
           cat > "$RUNNER_TEMP/failing-uv" <<'SH'
