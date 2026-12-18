@@ -34,3 +34,15 @@ def test_run_matrix_command_default_and_export(tmp_path, capsys):
     captured = capsys.readouterr()
     assert "Nocturne Scientific Benchmark Matrix" in captured.out
     assert r"\begin{table}" in captured.out
+
+
+def test_missing_explicit_benchmark_file_never_exports_demo_tables(tmp_path, capsys):
+    missing = tmp_path / "missing-results.json"
+    output = tmp_path / "matrix"
+    result = run_matrix_command(benchmark_file=str(missing), output_dir=str(output))
+    captured = capsys.readouterr()
+    assert result == 1
+    assert "could not read benchmark results" in captured.err
+    assert str(missing) in captured.err
+    assert "Scientific Benchmark Matrix" not in captured.out
+    assert not output.exists()

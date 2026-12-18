@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import List, Optional
 
@@ -41,8 +42,12 @@ def run_matrix_command(
     verbose: bool = True,
 ) -> int:
     """Aggregate benchmark results into publication LaTeX, Markdown, and CSV tables."""
-    if benchmark_file is not None and Path(benchmark_file).exists():
-        bench_results = load_benchmark_results(benchmark_file)
+    if benchmark_file is not None:
+        try:
+            bench_results = load_benchmark_results(benchmark_file)
+        except OSError as error:
+            print(f"nocturne matrix: could not read benchmark results: {error}", file=sys.stderr)
+            return 1
     else:
         # Generate synthetic benchmark results for compilation
         bench_results = [
