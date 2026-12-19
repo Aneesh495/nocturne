@@ -41,3 +41,24 @@ def test_run_ablation_command_invalid_family():
         verbose=False,
     )
     assert exit_code == 1
+
+
+import pytest
+
+
+@pytest.mark.parametrize("family", ["depth", "all"])
+def test_run_ablation_command_depth_family(family, tmp_path, capsys):
+    out_file = tmp_path / f"ablation_{family}.json"
+    exit_code = run_ablation_command(
+        family=family,
+        dataset="mc_maze",
+        seeds=(42,),
+        num_steps=2,
+        output_path=str(out_file),
+        verbose=True,
+    )
+
+    assert exit_code == 0
+    assert out_file.exists()
+    captured = capsys.readouterr()
+    assert "depth1_dim32" in captured.out

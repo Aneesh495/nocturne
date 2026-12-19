@@ -32,7 +32,7 @@ def run_ablation_command(
     if family == "all":
         results.extend(AblationRunner.run_objective_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps))
         results.extend(AblationRunner.run_masking_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps))
-        results.extend(AblationRunner.run_depth_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps))
+        results.extend(AblationRunner.run_capacity_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps))
         results.extend(AblationRunner.run_causality_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps))
         results.extend(AblationRunner.run_dynamics_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps))
     elif family in ("1", "objective", "family_1_objective"):
@@ -40,7 +40,7 @@ def run_ablation_command(
     elif family in ("2", "masking", "family_2_input_masking"):
         results = AblationRunner.run_masking_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps)
     elif family in ("3", "depth", "family_3_depth_capacity"):
-        results = AblationRunner.run_depth_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps)
+        results = AblationRunner.run_capacity_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps)
     elif family in ("4", "causality", "family_4_temporal_causality"):
         results = AblationRunner.run_causality_ablation(dataset_name=dataset, seeds=seeds, num_steps=num_steps)
     elif family in ("5", "dynamics", "family_5_dynamics_drive"):
