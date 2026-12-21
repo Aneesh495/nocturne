@@ -102,3 +102,15 @@ def test_empty_interval_cannot_split_a_gap():
     ]
     gaps = GapDetector().detect_gaps_between_intervals(intervals)
     assert [(gap.interval.start, gap.interval.stop) for gap in gaps] == [(2.0, 7.0)]
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
+@pytest.mark.parametrize(
+    "factory, option, defaults",
+    [(GapDetector, "min_gap_duration_s", {}),
+     (IntervalCutter, "window_duration_s", {}),
+     (IntervalCutter, "step_duration_s", {"window_duration_s": 2.0}),
+     (IntervalCutter, "min_window_duration_s", {"window_duration_s": 2.0})],
+)
+def test_invalid_timing_configuration_is_rejected(factory, option, defaults, value):
+    with pytest.raises(ValueError, match=option):
+        factory(**(defaults | {option: value}))
