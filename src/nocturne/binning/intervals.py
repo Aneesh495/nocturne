@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import List, Sequence, Tuple
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,8 +26,8 @@ class GapDetector:
     """Detects gaps, hardware pauses, and dropped intervals across an experimental recording."""
 
     def __init__(self, min_gap_duration_s: float = 0.5):
-        if min_gap_duration_s <= 0.0:
-            raise ValueError(f"min_gap_duration_s must be positive, got {min_gap_duration_s}")
+        if not math.isfinite(min_gap_duration_s) or min_gap_duration_s <= 0.0:
+            raise ValueError(f"min_gap_duration_s must be finite and positive, got {min_gap_duration_s}")
         self.min_gap_duration_s = min_gap_duration_s
 
     def detect_gaps_between_intervals(self, intervals: Sequence[TimeInterval]) -> List[RecordingGap]:
@@ -67,15 +68,17 @@ class IntervalCutter:
         step_duration_s: float | None = None,
         min_window_duration_s: float | None = None,
     ):
-        if window_duration_s <= 0.0:
-            raise ValueError(f"window_duration_s must be positive, got {window_duration_s}")
+        if not math.isfinite(window_duration_s) or window_duration_s <= 0.0:
+            raise ValueError(f"window_duration_s must be finite and positive, got {window_duration_s}")
 
         self.window_duration_s = window_duration_s
         self.step_duration_s = step_duration_s if step_duration_s is not None else window_duration_s
-        if self.step_duration_s <= 0.0:
-            raise ValueError(f"step_duration_s must be positive, got {self.step_duration_s}")
+        if not math.isfinite(self.step_duration_s) or self.step_duration_s <= 0.0:
+            raise ValueError(f"step_duration_s must be finite and positive, got {self.step_duration_s}")
 
         self.min_window_duration_s = min_window_duration_s if min_window_duration_s is not None else window_duration_s
+        if not math.isfinite(self.min_window_duration_s) or self.min_window_duration_s <= 0.0:
+            raise ValueError(f"min_window_duration_s must be finite and positive, got {self.min_window_duration_s}")
 
     def cut_valid_windows(self, valid_intervals: Sequence[TimeInterval]) -> List[TimeInterval]:
         """Partition valid epochs into sliding or non-overlapping windows of bounded duration.
