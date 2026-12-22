@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,8 +45,20 @@ class ArtifactRegistry:
         records = [r for r in records if r["artifact_id"] != metadata.artifact_id]
         records.append(metadata.model_dump())
 
-        with open(self.index_file, "w", encoding="utf-8") as f:
-            json.dump(records, f, indent=2)
+        pending = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=self.root_dir,
+                prefix=".artifact-index-", delete=False,
+            ) as f:
+                pending = Path(f.name)
+                json.dump(records, f, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            pending.replace(self.index_file)
+        finally:
+            if pending is not None:
+                pending.unlink(missing_ok=True)
 
     def list_artifacts(self) -> List[Dict[str, Any]]:
         """Retrieve all registered artifacts."""
