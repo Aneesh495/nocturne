@@ -30,3 +30,23 @@ class TemporalGridBoundaryTests(unittest.TestCase):
             time_contract.BinConfig(bin_width_s=0.1))
         for t in (math.nan, math.inf, -math.inf):
             self.assertIsNone(grid.get_bin_index(t))
+
+    def test_bin_width_must_be_finite(self):
+        for width in (math.inf, -math.inf, math.nan):
+            with self.subTest(width=width), self.assertRaises(ValueError):
+                time_contract.BinConfig(bin_width_s=width)
+
+    def test_grid_rejects_duplicate_rounded_edges(self):
+        with self.assertRaisesRegex(ValueError, "strictly increasing"):
+            time_contract.TemporalGrid.from_interval(
+                time_contract.TimeInterval(start=0., stop=4e-13),
+                time_contract.BinConfig(bin_width_s=1e-13))
+
+    def test_direct_grid_validates_edge_count_and_order(self):
+        interval = time_contract.TimeInterval(start=0., stop=1.)
+        config = time_contract.BinConfig(bin_width_s=0.5)
+        for edges in ((0., 0.5), (0., 0.5, 0.5), (0., 1., 0.5),
+                      (0., 0.5, math.inf)):
+            with self.subTest(edges=edges), self.assertRaises(ValueError):
+                time_contract.TemporalGrid(interval=interval, bin_config=config,
+                    num_bins=2, bin_edges=edges)

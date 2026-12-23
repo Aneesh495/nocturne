@@ -55,7 +55,7 @@ class BinConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    bin_width_s: float = Field(..., gt=0.0, description="Bin width in seconds (must be strictly positive)")
+    bin_width_s: float = Field(..., gt=0.0, allow_inf_nan=False, description="Bin width in seconds (must be strictly positive)")
     align_to_zero: bool = Field(default=True, description="Whether bin edges align with integer multiples of bin_width_s")
 
     @property
@@ -92,6 +92,14 @@ class TemporalGrid(BaseModel):
     bin_config: BinConfig = Field(..., description="Binning configuration")
     num_bins: int = Field(..., ge=1, description="Number of discrete temporal bins")
     bin_edges: Tuple[float, ...] = Field(..., description="Monotonically increasing bin edge timestamps")
+
+    def model_post_init(self, __context: object) -> None:
+        if len(self.bin_edges) != self.num_bins + 1:
+            raise ValueError("bin_edges must contain num_bins + 1 timestamps")
+        if any(not math.isfinite(edge) for edge in self.bin_edges):
+            raise ValueError("bin_edges must contain finite timestamps")
+        if any(a >= b for a, b in zip(self.bin_edges, self.bin_edges[1:])):
+            raise ValueError("bin_edges must be strictly increasing at grid precision")
 
     @classmethod
     def from_interval(cls, interval: TimeInterval, bin_config: BinConfig) -> TemporalGrid:
