@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from typing import List, Sequence, Tuple
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -129,9 +130,10 @@ class TemporalGrid(BaseModel):
 
     def get_bin_index(self, timestamp: float) -> int | None:
         """Return the discrete bin index containing the timestamp, or None if outside the grid."""
-        if timestamp < self.bin_edges[0] or timestamp >= self.bin_edges[-1]:
+        if not math.isfinite(timestamp) or timestamp < self.bin_edges[0] or timestamp >= self.bin_edges[-1]:
             return None
-        idx = int(math.floor((timestamp - self.bin_edges[0]) / self.bin_config.bin_width_s))
+        # Compare to the published rounded edges, not a second floating-point grid.
+        idx = bisect_right(self.bin_edges, timestamp) - 1
         if 0 <= idx < self.num_bins:
             return idx
         return None
