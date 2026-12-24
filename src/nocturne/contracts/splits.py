@@ -53,6 +53,12 @@ class DatasetSplit(BaseModel):
 
     def verify_zero_overlap(self) -> None:
         """Enforce strict disjointness between train, validation, and test partitions."""
+        for name, partition in (("train", self.train), ("val", self.val), ("test", self.test)):
+            if partition.name != name:
+                raise ValueError(f"Invalid partition name {partition.name!r}; expected {name!r}")
+            if len(set(partition.trial_ids)) != len(partition.trial_ids):
+                raise ValueError(f"Duplicate trial IDs within {name} partition")
+
         train_set: Set[int] = set(self.train.trial_ids)
         val_set: Set[int] = set(self.val.trial_ids)
         test_set: Set[int] = set(self.test.trial_ids)

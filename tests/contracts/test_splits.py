@@ -74,3 +74,19 @@ def test_dataset_split_interval_overlap():
             val=SplitPartition(name="val", intervals=(va_int,)),
             test=SplitPartition(name="test", intervals=(te_int,)),
         )
+
+
+@pytest.mark.parametrize("field", ["train", "val", "test"])
+def test_duplicate_trials_within_partition_are_rejected(field):
+    args = {"train_ids": [1], "val_ids": [2], "test_ids": [3]}
+    args[field + "_ids"] *= 2
+    with pytest.raises(ValueError, match="Duplicate trial"):
+        DatasetSplit.create_from_trial_ids("duplicate", SplitType.CHRONOLOGICAL, "s1", **args)
+
+
+def test_partition_label_must_match_the_slot():
+    with pytest.raises(ValueError, match="partition name"):
+        DatasetSplit(split_name="bad_label", split_type=SplitType.CHRONOLOGICAL,
+                     session_id="s1", train=SplitPartition(name="test", trial_ids=(1,)),
+                     val=SplitPartition(name="val", trial_ids=(2,)),
+                     test=SplitPartition(name="test", trial_ids=(3,)))
