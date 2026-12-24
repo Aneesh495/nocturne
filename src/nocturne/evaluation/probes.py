@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 import numpy as np
-import torch
 
 
 @dataclass(frozen=True)
@@ -26,10 +25,18 @@ class BehavioralDecodingProbe:
         The probe parameters W are fit exclusively on training latents and behavior:
             W* = (Z_train^T * Z_train + lambda * I)^{-1} * Z_train^T * V_train
         W* is frozen and applied strictly out-of-sample to held-out test partitions.
+        Optional collapse_exact_aliases fits one representative per exactly
+        equal or signed-copy training column, then distributes the coefficient.
+        This keeps the ridge penalty invariant under exact duplication. A held-out
+        alias that diverges from its training relation is rejected rather than
+        silently treated as equivalent. No aliases are inferred from test data.
     """
 
-    def __init__(self, ridge_alpha: float = 1e-2):
+    def __init__(self, ridge_alpha: float = 1e-2, collapse_exact_aliases: bool = False):
         self.ridge_alpha = ridge_alpha
+        self.collapse_exact_aliases = collapse_exact_aliases
+        self.alias_groups_: tuple[tuple[int, ...], ...] = ()
+        self._alias_signs: tuple[tuple[int, ...], ...] = ()
         self.W_: Optional[np.ndarray] = None
         self.b_: Optional[np.ndarray] = None
 
@@ -51,18 +58,55 @@ class BehavioralDecodingProbe:
                 f"Sample count mismatch: latents {Z.shape[0]} != behavior {V.shape[0]}"
             )
 
+        # Optional representation-invariant penalty for exact signed copies.
+        # The equivalence relation is fixed from training, never from test data.
+        groups = []
+        signs = []
+        if self.collapse_exact_aliases:
+            seen = set()
+            for i in range(Z.shape[1]):
+                if i in seen:
+                    continue
+                group, orientation = [i], [1]
+                seen.add(i)
+                for j in range(i + 1, Z.shape[1]):
+                    if j in seen:
+                        continue
+                    if np.array_equal(Z[:, j], Z[:, i]):
+                        sign = 1
+                    elif np.array_equal(Z[:, j], -Z[:, i]):
+                        sign = -1
+                    else:
+                        continue
+                    group.append(j)
+                    orientation.append(sign)
+                    seen.add(j)
+                groups.append(tuple(group))
+                signs.append(tuple(orientation))
+            fit_Z = Z[:, [g[0] for g in groups]]
+        else:
+            fit_Z = Z
+
         # Center data
-        mu_Z = Z.mean(axis=0)
+        mu_Z = fit_Z.mean(axis=0)
         mu_V = V.mean(axis=0)
-        Z_c = Z - mu_Z
+        Z_c = fit_Z - mu_Z
         V_c = V - mu_V
 
-        D = Z.shape[1]
+        D = fit_Z.shape[1]
         # Regularized normal equations
         reg_eye = self.ridge_alpha * np.eye(D)
         W = np.linalg.solve(Z_c.T @ Z_c + reg_eye, Z_c.T @ V_c)
         b = mu_V - mu_Z @ W
+        if self.collapse_exact_aliases:
+            expanded = np.zeros((Z.shape[1], V.shape[1]))
+            for row, (group, orientation) in enumerate(zip(groups, signs)):
+                for j, sign in zip(group, orientation):
+                    expanded[j] = sign * W[row] / len(group)
+            W = expanded
 
+        self.alias_groups_ = tuple(g for g in groups if len(g) > 1)
+        self._alias_signs = tuple(s for g, s in zip(groups, signs) if len(g) > 1)
         self.W_ = W
         self.b_ = b
         return self
@@ -74,6 +118,12 @@ class BehavioralDecodingProbe:
 
         orig_shape = latents.shape
         Z = latents.reshape(-1, orig_shape[-1]).astype(np.float64)
+        if Z.shape[1] != self.W_.shape[0]:
+            raise ValueError("Latent width differs from fitted probe")
+        for group, signs in zip(self.alias_groups_, self._alias_signs):
+            if any(not np.array_equal(Z[:, j], sign * Z[:, group[0]])
+                   for j, sign in zip(group, signs)):
+                raise ValueError("Held-out exact latent alias differs from training alias")
         V_pred = Z @ self.W_ + self.b_
         return V_pred.reshape(*orig_shape[:-1], self.W_.shape[1])
 
