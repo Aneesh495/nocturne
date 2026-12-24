@@ -56,3 +56,14 @@ def test_full_falsification_suite():
     assert len(report.results) == 2
     for r in report.results:
         assert r.passed is True
+
+
+def test_falsifier_preserves_negative_dc_and_nyquist():
+    falsifier = AdversarialAttractorFalsifier()
+    for n in (31, 32):
+        t = np.arange(n)
+        x = (-3-(-1.)**t+.3*np.sin(2*np.pi*t/n))[:,None]
+        y = falsifier.generate_fourier_surrogates(x)
+        np.testing.assert_allclose(y.mean(axis=0), x.mean(axis=0), atol=1e-12)
+        if n % 2 == 0:
+            np.testing.assert_allclose(np.fft.rfft(y,axis=0)[-1], np.fft.rfft(x,axis=0)[-1], atol=1e-11)

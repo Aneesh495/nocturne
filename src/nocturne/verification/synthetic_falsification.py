@@ -15,6 +15,7 @@ import torch
 
 from nocturne.geometry.fixed_points import FixedPointFinder, FixedPoint
 from nocturne.geometry.jacobians import JacobianAnalyzer
+from nocturne.fourier_surrogate import phase_randomized_surrogate
 
 
 @dataclass(frozen=True)
@@ -83,16 +84,7 @@ class AdversarialAttractorFalsifier:
 
     def generate_fourier_surrogates(self, trajectory: np.ndarray) -> np.ndarray:
         """Generate phase-randomized Fourier surrogate preserving power spectrum but destroying non-linear coupling."""
-        T, D = trajectory.shape
-        fft_coeffs = np.fft.rfft(trajectory, axis=0)
-        random_phases = self.rng.uniform(0, 2 * np.pi, size=fft_coeffs.shape)
-        # Preserve zero-frequency (DC) phase and Nyquist phase for real signal consistency
-        random_phases[0] = 0.0
-        if T % 2 == 0:
-            random_phases[-1] = 0.0
-        surrogate_fft = np.abs(fft_coeffs) * np.exp(1j * random_phases)
-        surrogate = np.fft.irfft(surrogate_fft, n=T, axis=0)
-        return surrogate
+        return phase_randomized_surrogate(trajectory, self.rng)
 
 
     def test_linear_sink_falsification(self) -> FalsificationResult:
