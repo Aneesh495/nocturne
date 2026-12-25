@@ -55,3 +55,4 @@ jobs:
           .venv/bin/python -m pytest tests/binning/test_intervals.py tests/cli/test_cmd_matrix.py tests/contracts/test_time_edges.py tests/evaluation/test_probe_aliases.py
           .venv/bin/python -m pytest tests/verification/test_fourier_endpoints.py tests/verification/test_temporal_support.py tests/verification/test_falsification.py::test_falsifier_preserves_negative_dc_and_nyquist tests/verification/test_falsification.py::test_falsifier_fourier_surrogates
           .venv/bin/python -m pytest tests/geometry/test_turning_support.py
+          .venv/bin/python -m pytest tests/recordings/test_mc_rtt.py

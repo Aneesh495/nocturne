@@ -36,3 +36,26 @@ def test_mc_rtt_adapter_fixture():
     # Strict temporal ordering: train < val < test
     assert max(chron_split.train.trial_ids) < min(chron_split.val.trial_ids)
     assert max(chron_split.val.trial_ids) < min(chron_split.test.trial_ids)
+
+
+def test_piecewise_poisson_fixture_preserves_integrated_intensity():
+    duration = 30.
+    n_neurons = 12
+    dt = .01
+    times = np.linspace(0., duration, int(round(duration / dt)))
+    hand_x = 10. * (np.sin(.4 * times) + .5 * np.cos(1.1 * times))
+    hand_y = 10. * (np.cos(.5 * times) + .5 * np.sin(1.3 * times))
+    angle = np.arctan2(np.gradient(hand_y, dt), np.gradient(hand_x, dt))
+    expected = observed = 0.
+    adapter = MCRTTAdapter()
+    for seed in (23, 71, 181, 311):
+        recording = adapter.create_synthetic_rtt_fixture(
+            duration_s=duration, num_neurons=n_neurons, seed=seed)
+        for i, neuron in enumerate(recording.metadata.population.neurons):
+            rate = neuron.mean_firing_rate_hz * (1. + .7 * np.cos(angle - i * 2*np.pi/n_neurons))
+            expected += float(np.mean(rate)) * duration
+        observed += float(np.sum(recording.binned_counts.counts))
+    # Independent Poisson increments have total variance equal to their mean.
+    # A generous fixed eight-sigma threshold isolates deterministic batch bias
+    # rather than claiming empirical biological agreement.
+    assert abs(observed - expected) < 8. * np.sqrt(expected), (observed, expected)

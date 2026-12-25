@@ -112,16 +112,16 @@ class MCRTTAdapter(BaseRecordingLoader):
             # Cosine tuning to velocity direction
             tuning = np.cos(vel_angle - pref_angle)
             inst_rate = (n_meta.mean_firing_rate_hz or 20.0) * (1.0 + 0.7 * tuning)
-            # Inhomogeneous Poisson simulation
-            mean_spikes = np.mean(inst_rate) * duration_s
-            n_spikes = rng.poisson(mean_spikes)
-            if n_spikes > 0:
-                # Sample with acceptance-rejection according to rate envelope
-                raw_times = rng.uniform(0.0, duration_s, size=int(n_spikes * 1.5))
-                time_indices = np.clip((raw_times / dt_kin).astype(int), 0, num_kin_points - 1)
-                prob_accept = inst_rate[time_indices] / (np.max(inst_rate) + 1e-6)
-                accepted = raw_times[rng.uniform(0.0, 1.0, size=len(raw_times)) < prob_accept]
-                spike_times[n_idx].extend(sorted(accepted[:n_spikes]))
+            # Independent Poisson increments are exact for the piecewise-constant
+            # intensity model. Sample uniformly *within* each occupied interval;
+            # no intensity floor or capped rejection batch can drop events.
+            width = duration_s / num_kin_points
+            counts = rng.poisson(inst_rate * width)
+            occupied = np.repeat(np.arange(num_kin_points), counts)
+            if occupied.size:
+                raw_times = (occupied + rng.random(occupied.size)) * width
+                raw_times = np.minimum(raw_times, np.nextafter(duration_s, 0.0))
+                spike_times[n_idx].extend(sorted(raw_times.tolist()))
 
         session_interval = TimeInterval(start=0.0, stop=duration_s)
         bin_config = BinConfig(bin_width_s=bin_width_s)
