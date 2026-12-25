@@ -97,3 +97,16 @@ it was 0.336. All 300 deliberately inserted noiseless lag controls were
 recovered with the latter support threshold. This is not a confidence
 interval, significance correction, or evidence of a causal direction.
 The synthetic comparator does not determine a universal support cutoff.
+
+### Retrospective temporal fluctuation skill
+
+`temporal_fluctuation_skill` reports per-channel mean bias separately from
+centered temporal reconstruction skill (one minus the ratio of residual and
+reference variances), and equal-weights only channels with nonzero reference
+variance. A constant reference channel is unsupported rather than assigned
+a favorable score. This is a retrospective descriptive statistic; it is
+not a fitted baseline, causal measure, or a replacement for likelihood.
+Large firing-rate offsets can make raw relative error look small even when
+temporal deviations are reversed. In a controlled 400-case artificial
+baseline/inversion experiment, 391 cases had raw relative L2 below 0.1 but
+centered error above one. It is not an empirical neural-data result.
