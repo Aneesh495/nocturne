@@ -57,3 +57,36 @@ class SharedPhaseTests(unittest.TestCase):
         self.assertFalse(np.allclose(c[:,2],2*c[:,0]))
         with self.assertRaises(ValueError):
             shared_phase_surrogate(np.array([[np.nan]]),np.random.RandomState(1))
+
+
+from nocturne import fourier_surrogate
+
+class OverlapLagProfileTests(unittest.TestCase):
+    def test_finite_lag_profile_known_signal_and_no_wrap(self):
+        a=np.random.default_rng(623).normal(size=64)
+        b=np.r_[np.zeros(7),a[:-7]]
+        rows=fourier_surrogate.overlap_lag_profile(a,b,max_lag=62,min_pairs=32)
+        self.assertEqual(len(rows),125)
+        self.assertEqual(rows[0]["paired_samples"],2)
+        self.assertIsNone(rows[0]["correlation"])
+        peak=max((r for r in rows if r["correlation"] is not None),key=lambda r:r["correlation"])
+        self.assertEqual(peak["lag"],-7)
+        self.assertEqual(peak["paired_samples"],57)
+        self.assertAlmostEqual(peak["correlation"],1)
+        self.assertIsNone(rows[-1]["correlation"])
+
+    def test_independent_index_pairs_and_constant(self):
+        rng=np.random.default_rng(624)
+        for _ in range(12):
+            a,b=rng.normal(size=(2,13))
+            rows=fourier_surrogate.overlap_lag_profile(a,b,max_lag=10,min_pairs=6)
+            for row in rows:
+                lag=row["lag"]
+                pairs=np.array([(a[i],b[i-lag]) for i in range(13) if 0<=i-lag<13])
+                self.assertEqual(len(pairs),row["paired_samples"])
+                if len(pairs)<6:self.assertIsNone(row["correlation"])
+                else:self.assertAlmostEqual(row["correlation"],np.corrcoef(pairs.T)[0,1],places=12)
+        rows=fourier_surrogate.overlap_lag_profile(np.ones(8),np.arange(8),max_lag=4,min_pairs=3)
+        self.assertTrue(all(r["correlation"] is None for r in rows))
+        for kwargs in ({"max_lag":8,"min_pairs":3},{"max_lag":2,"min_pairs":2},{"max_lag":2,"min_pairs":9}):
+            with self.assertRaises(ValueError): fourier_surrogate.overlap_lag_profile(np.ones(8),np.ones(8),**kwargs)
