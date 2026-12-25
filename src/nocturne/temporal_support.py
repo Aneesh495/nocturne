@@ -8,11 +8,19 @@ import numpy as np
 def _correlation(a: np.ndarray, b: np.ndarray) -> float | None:
     if a.size < 2:
         return None
-    a_scale, b_scale = np.max(np.abs(a)), np.max(np.abs(b))
-    if a_scale == 0 or b_scale == 0:
-        return None
-    a, b = a / a_scale, b / b_scale
-    a, b = a - a.mean(), b - b.mean()
+    def centered(values):
+        # Shift before rescaling to retain small representable variation
+        # around a large background. Scale first if subtraction overflows.
+        with np.errstate(over="ignore", invalid="ignore"):
+            shifted = values - values[0]
+        if not np.isfinite(shifted).all():
+            scaled = values / np.max(np.abs(values))
+            shifted = scaled - scaled[0]
+        scale = np.max(np.abs(shifted))
+        normalized = shifted / scale if scale else shifted
+        return normalized - normalized.mean()
+
+    a, b = centered(a), centered(b)
     denom = np.linalg.norm(a) * np.linalg.norm(b)
     return float(np.clip(np.dot(a, b) / denom, -1.0, 1.0)) if denom else None
 
