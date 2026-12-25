@@ -26,3 +26,12 @@ class TemporalSupportTest(unittest.TestCase):
                         np.testing.assert_allclose(rec["correlations"][ch], np.corrcoef(np.array(pairs).T)[0,1])
         with self.assertRaises(ValueError): residual_lag_profile(r,[0])
         with self.assertRaises(ValueError): residual_lag_profile(r,[1],np.ones((4,7),bool))
+
+    def test_representable_offset_and_extreme_signs(self):
+        x=np.array([0.,2.,4.,6.,8.,12.,10.,4.])
+        expected=np.corrcoef(x[:-1],x[1:])[0,1]
+        for y in (x+1e16, x*1e-250, (x-6.)*1e307):
+            result=residual_lag_profile(y.reshape(1,-1,1),[1])[0]
+            np.testing.assert_allclose(result["correlations"][0],expected,atol=1e-13)
+        extreme=np.array([1.7e308,-1.7e308,1.7e308,-1.7e308])
+        assert residual_lag_profile(extreme.reshape(1,-1,1),[1])[0]["correlations"][0] == -1.0
