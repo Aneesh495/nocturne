@@ -17,3 +17,17 @@ class FourierEndpointTests(unittest.TestCase):
                 np.testing.assert_allclose(b[-1],a[-1],atol=1e-11)
             np.testing.assert_allclose(np.abs(a),np.abs(b),atol=1e-11)
             np.testing.assert_allclose(np.mean(y*y,axis=0),np.mean(x*x,axis=0),atol=1e-12)
+
+    def test_invalid_trajectory_rejected_without_advancing_rng(self):
+        for x in (np.array([[0.0], [np.nan]]), np.array([[np.inf]]),
+                  np.empty((2, 0)), np.empty((0, 2)), np.array([1., 2.]),
+                  np.array([[1+2j], [2+1j]])):
+            rng = np.random.RandomState(42)
+            baseline = np.random.RandomState(42)
+            try:
+                phase_randomized_surrogate(x, rng)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("invalid trajectory accepted")
+            assert rng.uniform() == baseline.uniform()

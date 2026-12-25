@@ -4,6 +4,9 @@ import numpy as np
 def phase_randomized_surrogate(trajectory: np.ndarray, rng: np.random.RandomState) -> np.ndarray:
     """Randomize paired Fourier phases, retaining signed DC and even Nyquist."""
     trajectory = np.asarray(trajectory)
+    if (trajectory.ndim != 2 or min(trajectory.shape) == 0
+            or trajectory.dtype.kind not in "fiu" or not np.isfinite(trajectory).all()):
+        raise ValueError("trajectory must be a nonempty matrix of finite real samples")
     n, _ = trajectory.shape
     coeff = np.fft.rfft(trajectory, axis=0)
     phase = rng.uniform(0, 2*np.pi, size=coeff.shape)
