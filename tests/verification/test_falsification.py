@@ -26,6 +26,10 @@ def test_falsifier_fourier_surrogates():
     fft_orig = np.abs(np.fft.rfft(orig, axis=0))
     fft_surr = np.abs(np.fft.rfft(surr, axis=0))
     np.testing.assert_allclose(fft_orig, fft_surr, atol=1e-5)
+    shared = falsifier.generate_fourier_surrogates(orig, preserve_cross_spectrum=True)
+    a, b = np.fft.rfft(orig, axis=0), np.fft.rfft(shared, axis=0)
+    np.testing.assert_allclose(a[:,0]*a[:,1].conj(), b[:,0]*b[:,1].conj(), atol=1e-9)
+
 
 
 def test_linear_sink_falsification_passes():
