@@ -22,7 +22,9 @@ class TrajectoryCurvatureResult:
     max_speed: float
     mean_curvature: float
     max_curvature: float
-    mean_turning_angle_rad: float
+    mean_turning_angle_rad: float | None
+    turning_angle_support: int
+    turning_angle_total: int
     smoothness_index: float
     speeds: List[float]
     curvatures: List[float]
@@ -68,7 +70,7 @@ class CurvatureAnalyzer:
 
         # Integrated Euclidean path length
         deltas = np.diff(z, axis=0)  # [T-1, d]
-        step_lengths = np.linalg.norm(deltas, axis=1)  # [T-1]
+        step_lengths = np.hypot.reduce(deltas, axis=1)  # [T-1]
         path_length = float(np.sum(step_lengths))
 
         # Central difference velocity: v(t) = (z(t+1) - z(t-1)) / (2 * dt)
@@ -90,10 +92,15 @@ class CurvatureAnalyzer:
         curvatures = numerator / denominator  # [T-2]
 
         # Successive turning angles in radians: theta_t between delta_{t-1} and delta_t
-        dot_consecutive = np.sum(deltas[:-1] * deltas[1:], axis=1)
-        norms_consecutive = np.maximum(step_lengths[:-1] * step_lengths[1:], self.eps)
-        cosine_sim = np.clip(dot_consecutive / norms_consecutive, -1.0, 1.0)
-        turning_angles = np.arccos(cosine_sim)  # [T-2]
+        # A repeated/quantized point has no direction. A denominator floor
+        # assigns an artificial right angle to that unsupported pair.
+        supported_steps = np.isfinite(step_lengths) & (step_lengths > 0)
+        supported_turns = supported_steps[:-1] & supported_steps[1:]
+        before = deltas[:-1][supported_turns] / step_lengths[:-1][supported_turns, None]
+        after = deltas[1:][supported_turns] / step_lengths[1:][supported_turns, None]
+        cosine_sim = np.clip(np.sum(before * after, axis=1), -1.0, 1.0)
+        turning_angles = np.arccos(cosine_sim)
+        turn_support = int(supported_turns.sum())
 
         # Smoothness index: average norm of acceleration
         smoothness_index = float(np.mean(acc_norms))
@@ -104,7 +111,9 @@ class CurvatureAnalyzer:
             max_speed=float(np.max(speeds)),
             mean_curvature=float(np.mean(curvatures)),
             max_curvature=float(np.max(curvatures)),
-            mean_turning_angle_rad=float(np.mean(turning_angles)),
+            mean_turning_angle_rad=float(np.mean(turning_angles)) if turn_support else None,
+            turning_angle_support=turn_support,
+            turning_angle_total=int(T - 2),
             smoothness_index=smoothness_index,
             speeds=[float(s) for s in speeds],
             curvatures=[float(c) for c in curvatures],
