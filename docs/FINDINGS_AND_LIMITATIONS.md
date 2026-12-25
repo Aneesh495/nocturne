@@ -84,3 +84,16 @@ the signed DC and even Nyquist endpoints. Use it as a complementary
 multivariate second-order null, not as a guarantee that a surrogate
 is independent, Gaussian, or physically realizable. It preserves
 circular correlations, not arbitrary finite-window statistics.
+
+### Finite-record lag diagnostics
+
+`overlap_lag_profile(reference, candidate, max_lag=..., min_pairs=...)`
+returns each integer lag, paired-sample count and descriptive Pearson
+correlation (null for insufficient support or constant pairs). Positive
+lag pairs reference[t] with candidate[t-lag], without circular wrapping.
+Across 300 seeded pairs of independent length-64 Gaussian records, the
+median maximum allowing two-pair overlaps was 1; with at least 32 pairs
+it was 0.336. All 300 deliberately inserted noiseless lag controls were
+recovered with the latter support threshold. This is not a confidence
+interval, significance correction, or evidence of a causal direction.
+The synthetic comparator does not determine a universal support cutoff.
