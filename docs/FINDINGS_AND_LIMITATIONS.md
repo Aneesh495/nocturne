@@ -70,3 +70,17 @@ provide gauge-invariant characterizations of learned population dynamics that tr
 1. **Uniform Temporal Discretization**: Nocturne currently operates on uniform bins ($\Delta t \in [5, 50]$ ms). Sub-millisecond spike timing precision, phase-of-firing codes, and continuous-time point processes (e.g. Hawkes processes or continuous neural jump ODEs) remain avenues for future expansion.
 2. **Ultra-Large Neural Ensembles**: While axial attention factorizes spatial complexity to $\mathcal{O}(B T N^2 d)$, scaling to $N > 10,000$ channels (e.g. whole-brain Neuropixels recordings) will require sparse graph attention or low-rank spatial factorizations.
 3. **Multi-Day Session Non-Stationarity**: Current models assume stationary tuning within each recording. Chronic multi-day recordings exhibit electrode drift and representational turnover, requiring adaptive online recalibration.
+
+### Distinguishing marginal power from multichannel linear dependence
+
+The usual independent per-channel phase randomization preserves each
+channel's power but may break cross-channel correlations, including
+linear lag relationships. The shared-phase control
+(`shared_phase_surrogate`, or
+`generate_fourier_surrogates(..., preserve_cross_spectrum=True)`)
+instead applies the same unit complex rotation to every channel at
+each frequency, so every cross-spectral product is retained, including
+the signed DC and even Nyquist endpoints. Use it as a complementary
+multivariate second-order null, not as a guarantee that a surrogate
+is independent, Gaussian, or physically realizable. It preserves
+circular correlations, not arbitrary finite-window statistics.

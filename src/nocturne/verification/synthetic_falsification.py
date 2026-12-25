@@ -15,7 +15,7 @@ import torch
 
 from nocturne.geometry.fixed_points import FixedPointFinder, FixedPoint
 from nocturne.geometry.jacobians import JacobianAnalyzer
-from nocturne.fourier_surrogate import phase_randomized_surrogate
+from nocturne.fourier_surrogate import phase_randomized_surrogate, shared_phase_surrogate
 
 
 @dataclass(frozen=True)
@@ -82,8 +82,10 @@ class AdversarialAttractorFalsifier:
         y = r * np.sin(omega * t)
         return np.stack([x, y], axis=1)
 
-    def generate_fourier_surrogates(self, trajectory: np.ndarray) -> np.ndarray:
-        """Generate phase-randomized Fourier surrogate preserving power spectrum but destroying non-linear coupling."""
+    def generate_fourier_surrogates(self, trajectory: np.ndarray, *, preserve_cross_spectrum: bool = False) -> np.ndarray:
+        """Choose a marginal-power null or a shared-phase linear multivariate null."""
+        if preserve_cross_spectrum:
+            return shared_phase_surrogate(trajectory, self.rng)
         return phase_randomized_surrogate(trajectory, self.rng)
 
 
