@@ -53,4 +53,4 @@ jobs:
           uv pip install --python .venv/bin/python --torch-backend cpu \
             'torch>=2.2' 'numpy>=1.26' 'scipy>=1.12' 'pydantic>=2.6' 'pytest>=8'
           .venv/bin/python -m pytest tests/binning/test_intervals.py tests/cli/test_cmd_matrix.py tests/contracts/test_time_edges.py tests/evaluation/test_probe_aliases.py
-          .venv/bin/python -m pytest tests/verification/test_fourier_endpoints.py tests/verification/test_falsification.py::test_falsifier_preserves_negative_dc_and_nyquist tests/verification/test_falsification.py::test_falsifier_fourier_surrogates
+          .venv/bin/python -m pytest tests/verification/test_fourier_endpoints.py tests/verification/test_temporal_support.py tests/verification/test_falsification.py::test_falsifier_preserves_negative_dc_and_nyquist tests/verification/test_falsification.py::test_falsifier_fourier_surrogates
