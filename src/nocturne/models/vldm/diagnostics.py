@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import torch
 
 from nocturne.models.vldm.model import VariationalLatentDynamicsModel
+from nocturne.models.vldm.component_support import component_support
 
 
 class DynamicsDriveAudit(BaseModel):
@@ -22,11 +23,15 @@ class DynamicsDriveAudit(BaseModel):
     is_drive_dominated: bool = Field(
         ..., description="True if inferred drive dominates (>75% of total velocity), indicating failure to learn autonomous flow"
     )
-    diagnostic_message: str = Field(..., description="Human-readable assessment of dynamical identifiability")
+    diagnostic_message: str = Field(..., description="Human-readable assessment of amplitude and directional evidence")
+    component_rank: Optional[int] = Field(default=None, ge=0, le=2,
+        description="Effective rank of the two normalized component directions, not causal identifiability")
+    component_relative_min_singular: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    net_velocity_fraction: Optional[float] = Field(default=None, ge=0.0, le=1.0)
 
 
 class DynamicsAuditor:
-    """Evaluates whether VLDM learned genuine autonomous vector fields or collapsed to drive-fitting."""
+    """Report amplitude dominance and directional support, not causal identifiability."""
 
     @staticmethod
     def audit_model(
@@ -53,16 +58,25 @@ class DynamicsAuditor:
             else:
                 drive_norm = 0.0
 
-            total_norm = auto_norm + drive_norm + 1e-8
-            ratio = auto_norm / total_norm
+            total_norm = auto_norm + drive_norm
+            ratio = auto_norm / total_norm if total_norm > 0 else 0.0
+            support = None
+            if drive_proj is not None:
+                support = component_support(auto_vel.detach().cpu().numpy(),
+                                            drive_proj.detach().cpu().numpy())
             is_dominated = ratio < 0.25 and drive_norm > 0.1
 
             if not model.config.use_inferred_drive:
                 msg = "Strictly autonomous dynamics mode enforced (inferred drive disabled)."
+            elif total_norm == 0:
+                msg = "Both measured components are zero; amplitude ratio is unsupported."
+            elif support is not None and support.rank < 2:
+                msg = ("Component directions are linearly dependent at the declared tolerance; "
+                       f"amplitude split ({ratio*100:.1f}% autonomous) alone cannot identify contributions.")
             elif is_dominated:
-                msg = "WARNING: Model collapsed to drive-dominated mode. Inferred drive explains trajectories without learning autonomous vector field."
+                msg = "WARNING: Inferred drive amplitude dominates. This alone does not prove causal decomposition."
             else:
-                msg = f"Autonomous dynamics dominant ({ratio*100:.1f}% autonomous flow)."
+                msg = f"Autonomous amplitude share {ratio*100:.1f}%; this is not causal identification."
 
             return DynamicsDriveAudit(
                 autonomous_flow_norm=auto_norm,
@@ -70,4 +84,7 @@ class DynamicsAuditor:
                 autonomous_ratio=ratio,
                 is_drive_dominated=is_dominated,
                 diagnostic_message=msg,
+                component_rank=support.rank if support is not None else None,
+                component_relative_min_singular=support.relative_min_singular if support is not None else None,
+                net_velocity_fraction=support.net_velocity_fraction if support is not None else None,
             )
