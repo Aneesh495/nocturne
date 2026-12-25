@@ -77,3 +77,39 @@ def overlap_lag_profile(reference: np.ndarray, candidate: np.ndarray, *,
                 value=float(np.clip(x@y,-1,1))
         rows.append({"lag":int(lag),"paired_samples":int(pairs),"correlation":value})
     return rows
+
+
+def temporal_fluctuation_skill(reference: np.ndarray, candidate: np.ndarray) -> dict:
+    """Report per-channel temporal skill after removing the constant offset.
+
+    Skill is 1 - variance(candidate-reference)/variance(reference); a
+    constant reference channel has undefined skill. Equal channel weighting
+    prevents a high-amplitude unit dominating the summary. This diagnostic
+    uses the observed reference fluctuation scale retrospectively and is
+    not a trained forecasting baseline or a statistical significance test.
+    """
+    a, b = np.asarray(reference), np.asarray(candidate)
+    if (a.shape != b.shape or a.ndim != 2 or not all(a.shape)
+            or a.dtype.kind not in "fiu" or b.dtype.kind not in "fiu"
+            or not np.isfinite(a).all() or not np.isfinite(b).all()):
+        raise ValueError("expected aligned nonempty finite real time-by-channel arrays")
+    a, b = a.astype(np.float64), b.astype(np.float64)
+    channels = []
+    for x, y in zip(a.T, b.T):
+        scale = max(float(np.max(np.abs(x))), float(np.max(np.abs(y)))) or 1.0
+        if not np.isfinite(scale):
+            raise ValueError("trajectory magnitude is not representable")
+        x, y = x / scale, y / scale
+        delta = y - x
+        bias = float(delta.mean() * scale)
+        variance = float(np.var(x)) if not np.all(x == x[0]) else 0.0
+        score = float(1.0 - np.var(delta) / variance) if variance else None
+        if not np.isfinite(bias) or (score is not None and not np.isfinite(score)):
+            raise ValueError("temporal diagnostic is not representable")
+        channels.append({"mean_bias": bias, "fluctuation_skill": score})
+    supported = [x["fluctuation_skill"] for x in channels if x["fluctuation_skill"] is not None]
+    macro = float(np.mean(supported)) if supported else None
+    if macro is not None and not np.isfinite(macro):
+        raise ValueError("macro temporal skill is not representable")
+    return {"channels": channels, "supported_channels": len(supported),
+            "macro_fluctuation_skill": macro}
