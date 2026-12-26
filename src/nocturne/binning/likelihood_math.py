@@ -160,7 +160,20 @@ def poisson_deviance(
 
     # Where y > 0: 2 * (y * ln(y / mu) - (y - mu))
     pos_mask = y > 0
-    elem_dev[pos_mask] = 2.0 * (y[pos_mask] * np.log(y[pos_mask] / mu[pos_mask]) - (y[pos_mask] - mu[pos_mask]))
+    positive_y = y[pos_mask]
+    positive_mu = mu[pos_mask]
+    delta = (positive_mu - positive_y) / positive_y
+    small = np.abs(delta) <= 1e-3
+    terms = np.empty_like(delta)
+    # x - log(1 + x) is positive but suffers cancellation for tiny x.
+    # Evaluate its alternating power series through x**6 near zero.
+    x = delta[small]
+    terms[small] = x * x * (0.5 + x * (-1/3 + x * (0.25 + x * (-0.2 + x/6))))
+    # The original logarithmic expression is well-conditioned away from equality.
+    yy = positive_y[~small]
+    mm = positive_mu[~small]
+    terms[~small] = np.log(yy / mm) - (yy - mm) / yy
+    elem_dev[pos_mask] = 2.0 * positive_y * terms
 
     # Where y == 0: 2 * (0 - (0 - mu)) = 2 * mu
     zero_mask = y == 0
