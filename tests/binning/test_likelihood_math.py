@@ -107,3 +107,26 @@ def test_poisson_bits_per_spike():
     zero_counts = np.zeros_like(counts)
     bps_undefined = poisson_bits_per_spike(zero_counts, model_rates, ref_rates, dt)
     assert bps_undefined is None
+
+def test_poisson_deviance_near_equal_means_match_high_precision_oracle():
+    from decimal import Decimal, localcontext
+
+    for count in (1, 3, 100, 1_000_000):
+        for mean in (
+            np.nextafter(float(count), 0.0),
+            np.nextafter(float(count), math.inf),
+            count * (1.0 - 1e-8),
+            count * (1.0 + 1e-8),
+            count * (1.0 + 1e-4),
+            count * 0.5,
+            count * 2.0,
+        ):
+            with localcontext() as ctx:
+                ctx.prec = 90
+                y = Decimal(count)
+                mu = Decimal.from_float(float(mean))
+                expected = float(2 * (y * (y / mu).ln() - (y - mu)))
+            actual = poisson_deviance(np.array([count]), np.array([mean]), 1.0)
+            assert actual > 0.0
+            assert math.isclose(actual, expected, rel_tol=2e-8, abs_tol=0.0)
+        assert poisson_deviance(np.array([count]), np.array([float(count)]), 1.0) == 0.0
