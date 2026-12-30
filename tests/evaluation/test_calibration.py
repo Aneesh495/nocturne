@@ -33,3 +33,47 @@ def test_calibration_pure_poisson_coverage():
     # 95% nominal interval should cover ~ 95% of true counts (+/- 3%)
     assert 0.90 < report.nominal_95_coverage < 0.99
     assert abs(report.mean_rate_bias) < 2.0
+
+
+@pytest.mark.parametrize("width", [0.0, -1.0, np.inf, np.nan])
+def test_calibration_rejects_invalid_bin_width(width):
+    with pytest.raises(ValueError, match="bin_width_s"):
+        DispersionAndCoverageAuditor(width)
+
+
+@pytest.mark.parametrize(
+    "rates, counts",
+    [
+        (np.ones((1, 2)), np.ones((3, 2))),
+        (np.ones((3, 2)), np.ones((3, 1))),
+        (np.array(1.0), np.array(1.0)),
+        (np.empty((0, 2)), np.empty((0, 2))),
+        (np.empty((2, 0)), np.empty((2, 0))),
+        (np.array([[np.nan, 1.0]]), np.ones((1, 2))),
+        (np.array([[np.inf, 1.0]]), np.ones((1, 2))),
+        (np.array([[-1.0, 1.0]]), np.ones((1, 2))),
+        (np.ones((1, 2)), np.array([[0.0, 0.5]])),
+        (np.ones((1, 2)), np.array([[0.0, -1.0]])),
+        (np.ones((1, 2)), np.array([[0.0, np.nan]])),
+        (np.ones((1, 2)), np.array([[0.0, np.inf]])),
+    ],
+)
+def test_calibration_rejects_unpaired_or_invalid_observations(rates, counts):
+    with pytest.raises(ValueError):
+        DispersionAndCoverageAuditor(1.0).audit_calibration(rates, counts)
+
+
+def test_calibration_preserves_exact_paired_synthetic_metrics():
+    auditor = DispersionAndCoverageAuditor(1.0)
+    report = auditor.audit_calibration(
+        np.array([[0.0, 1.0], [0.0, 1.0]]),
+        np.array([[0, 1], [0, 2]]),
+    )
+    assert report.per_neuron_fano == pytest.approx([1.0, 1.0 / 6.0])
+    assert report.mean_fano_factor == pytest.approx(7.0 / 12.0)
+    assert report.nominal_95_coverage == 1.0
+    assert report.mean_rate_bias == -0.25
+    with pytest.raises(ValueError):
+        DispersionAndCoverageAuditor(2.0).audit_calibration(
+            np.array([[1e308]]), np.array([[1]])
+        )
